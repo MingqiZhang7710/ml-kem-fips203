@@ -1,0 +1,5 @@
+# Keep LF line endings everywhere (shell scripts break with CRLF in WSL)
+* text=auto eol=lf
+*.sh text eol=lf
+*.json -diff linguist-generated=true
+third_party/** linguist-vendored=true

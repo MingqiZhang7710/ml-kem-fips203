@@ -1,0 +1,15 @@
+# build trees
+build/
+build-*/
+/out/
+
+# editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# large raw logs from test / fuzz runs (summaries are kept)
+results/**/logs/
+results/**/*.log

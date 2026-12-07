@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OQS_VERSION: "0.16.0"
+  OQS_PREFIX: /home/runner/oqs
+
+jobs:
+  test:
+    name: test (${{ matrix.cc }}, ${{ matrix.build_type }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        build_type: [Release, Debug]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build
+        run: cmake --build build
+      - name: Unit, KEM and NIST ACVP tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Benchmark (smoke)
+        run: ./build/bench 200
+
+  sanitizers:
+    name: sanitizer ${{ matrix.san }} (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: clang, san: "address,undefined" }
+          - { cc: gcc, san: "address,undefined" }
+          - { cc: clang, san: "memory" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build libclang-rt-18-dev
+      - run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMLKEM_SANITIZERS=${{ matrix.san }} -DMLKEM_BUILD_BENCH=OFF
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  differential:
+    name: differential test vs liboqs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.OQS_PREFIX }}
+          key: liboqs-${{ env.OQS_VERSION }}-${{ runner.os }}-v1
+      - run: bash scripts/build_liboqs.sh "$OQS_PREFIX"
+      - run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DMLKEM_LIBOQS_DIR="$OQS_PREFIX"
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - name: Differential test, 20000 seeds per parameter set
+        run: ./build/test_diff_liboqs 20000
+      - name: Benchmark vs liboqs
+        run: ./build/bench 1000 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  fuzz:
+    name: fuzz (15 harnesses, ASan+UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build libclang-rt-18-dev rsync
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.OQS_PREFIX }}
+          key: liboqs-${{ env.OQS_VERSION }}-${{ runner.os }}-v1
+      - run: bash scripts/build_liboqs.sh "$OQS_PREFIX"
+      - name: Short fuzzing campaign (30 s per harness)
+        env:
+          MLKEM_CACHE: ${{ github.workspace }}/../cache
+          MLKEM_FUZZ_PER_HARNESS_SECONDS: "30"
+        run: |
+          mkdir -p "$MLKEM_CACHE" && ln -sfn "$OQS_PREFIX" "$MLKEM_CACHE/oqs"
+          bash scripts/run_fuzz_24h.sh 1 "$(nproc)"
+          cat results/fuzz-*/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-results
+          path: results/
+
+  constant-time:
+    name: constant time (${{ matrix.cc }} ${{ matrix.opt }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        opt: [-O2, -O3, -Os]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build valgrind
+      - run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_BUILD_TYPE=None "-DCMAKE_C_FLAGS=${{ matrix.opt }} -g" -DMLKEM_BUILD_CT=ON -DMLKEM_BUILD_TESTS=OFF -DMLKEM_BUILD_BENCH=OFF
+      - run: cmake --build build
+      - name: Valgrind (secrets marked undefined)
+        run: valgrind --error-exitcode=1 --track-origins=yes ./build/ct_valgrind
+      - name: No division instructions on secret paths
+        run: bash scripts/check_no_div.sh build/libmlkem.a
+
+  dudect:
+    # Shared CI runners are noisy, so this job is informational only.
+    name: dudect (informational)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+      # only the dudect target is built, so valgrind headers are not needed
+      - run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DMLKEM_BUILD_CT=ON -DMLKEM_BUILD_TESTS=OFF -DMLKEM_BUILD_BENCH=OFF
+      - run: cmake --build build --target dudect_decaps
+      - run: ./build/dudect_decaps 120 valid-vs-random | tail -3 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Control (expected to report a leak)
+        run: |
+          if ./build/dudect_decaps 30 leaky-control > control.txt; then
+            tail -2 control.txt; echo "control leak was not detected"; exit 1
+          fi
+          tail -2 control.txt
