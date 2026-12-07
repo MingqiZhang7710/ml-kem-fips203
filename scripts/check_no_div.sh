@@ -22,7 +22,8 @@ if ! command -v objdump >/dev/null; then
   exit 2
 fi
 
-found=$(objdump -d --no-show-raw-insn "$lib" | awk -v allow="$ALLOW" '
+# 2>/dev/null: older binutils print harmless warnings about DWARF 5 debug info
+found=$(objdump -d --no-show-raw-insn "$lib" 2>/dev/null | awk -v allow="$ALLOW" '
   /^[0-9a-f]+ <.*>:$/ { fn = $2; gsub(/[<>:]/, "", fn) }
   /^ +[0-9a-f]+:[ \t]+(i?div[bwlq]?|[us]div)[ \t]/ {
     status = (index(" " allow " ", " " fn " ") > 0) ? "allowed" : "FORBIDDEN"

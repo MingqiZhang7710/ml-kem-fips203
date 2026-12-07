@@ -181,4 +181,11 @@ if(MLKEM_BUILD_CT)
   target_link_libraries(dudect_decaps PRIVATE mlkem m)
   # dudect.h uses POSIX APIs (open, read, ssize_t)
   set_target_properties(dudect_decaps ct_valgrind PROPERTIES C_EXTENSIONS ON)
+  # Valgrind < 3.20 (e.g. 3.18 on Ubuntu 22.04) cannot read DWARF 5, which
+  # clang >= 14 emits by default, and aborts before running. Use DWARF 4.
+  if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    foreach(t mlkem_ct_common mlkem_ct_k2 mlkem_ct_k3 mlkem_ct_k4 ct_valgrind)
+      target_compile_options(${t} PRIVATE -gdwarf-4)
+    endforeach()
+  endif()
 endif()
