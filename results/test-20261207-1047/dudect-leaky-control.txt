@@ -1,0 +1,8 @@
+dudect: ML-KEM-768 Decaps, mode=leaky-control, budget=30s
+meas:    0.00 M, not enough measurements (8011 still to go).
+meas:    0.00 M, not enough measurements (6022 still to go).
+meas:    0.01 M, not enough measurements (4033 still to go).
+meas:    0.01 M, not enough measurements (2044 still to go).
+meas:    0.01 M, not enough measurements (55 still to go).
+meas:    0.01 M, max t:  +43.60, max tau: 3.99e-01, (5/tau)^2: 1.57e+02. Probably not constant time.
+RESULT: leakage detected (mode=leaky-control)

@@ -1,0 +1,18 @@
+
+function                parameter set     pass  fail
+decapsulation           ML-KEM-1024         10     0
+decapsulation           ML-KEM-512          10     0
+decapsulation           ML-KEM-768          10     0
+decapsulationKeyCheck   ML-KEM-1024         10     0
+decapsulationKeyCheck   ML-KEM-512          10     0
+decapsulationKeyCheck   ML-KEM-768          10     0
+encapsulation           ML-KEM-1024         25     0
+encapsulation           ML-KEM-512          25     0
+encapsulation           ML-KEM-768          25     0
+encapsulationKeyCheck   ML-KEM-1024         10     0
+encapsulationKeyCheck   ML-KEM-512          10     0
+encapsulationKeyCheck   ML-KEM-768          10     0
+keyGen                  ML-KEM-1024         25     0
+keyGen                  ML-KEM-512          25     0
+keyGen                  ML-KEM-768          25     0
+TOTAL                                      240     0

@@ -1,0 +1,4 @@
+ML-KEM-512   20000 iterations, 0 mismatches (10000 invalid ek rejected by both)
+ML-KEM-768   20000 iterations, 0 mismatches (10000 invalid ek rejected by both)
+ML-KEM-1024  20000 iterations, 0 mismatches (10000 invalid ek rejected by both)
+differential test passed

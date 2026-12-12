@@ -158,9 +158,10 @@ known-answer tests, differential testing and fuzzing.
 
 ## Results
 
-Reference run of `scripts/run_all_tests.sh` (21/21 checks passed) on a cloud VM:
-Intel Xeon @ 2.1 GHz, 2 vCPU, Ubuntu 24.04, gcc 13.3, clang 18.1.
-Re-run the script to regenerate everything on your own machine; raw output goes to `results/`.
+Measured with `scripts/run_all_tests.sh` on an AMD Ryzen 7 8845H (16 threads),
+Windows 11 + WSL2 Ubuntu 22.04, gcc 11.4, clang 14.0, Valgrind 3.18, liboqs 0.16.0.
+Full output: [`results/test-20261212-1201/summary.md`](results/test-20261212-1201/summary.md)
+(**21 / 21 checks passed**).
 
 | Check | Result |
 |---|---|
@@ -169,29 +170,31 @@ Re-run the script to regenerate everything on your own machine; raw output goes 
 | Unit / KEM / ACVP under ASan+UBSan (gcc, clang) and MSan (clang) | clean |
 | Valgrind constant-time check, gcc and clang at -O2 / -O3 / -Os | **no secret-dependent branches or memory indices** |
 | Division-instruction scan, same 6 builds | none on secret paths |
-| dudect, Decaps, honest vs random ciphertexts (300 s) | max \|t\| = 1.48 (threshold 10) |
-| dudect, Decaps, honest vs 1-bit-flipped ciphertexts (120 s) | max \|t\| = 2.23 |
-| dudect negative control (early-exit compare) | leak detected, \|t\| = 36.96 (harness works) |
-| Fuzzing, 15 harnesses, ASan+UBSan | CI: 30 s per harness per push. Long campaign: results in `results/fuzz-*/summary.md` |
+| dudect, Decaps, honest vs random ciphertexts (300 s, 0.5 M measurements) | max \|t\| = 1.41 (leak threshold 10) |
+| dudect, Decaps, honest vs 1-bit-flipped ciphertexts (120 s) | max \|t\| = 2.85 |
+| dudect negative control (early-exit compare) | leak detected, \|t\| = 39.44 (harness works) |
+| Fuzzing, 15 harnesses, ASan+UBSan | CI: 30 s per harness per push. Long campaign: `results/fuzz-*/summary.md` |
 
 Every check was also validated against a deliberately broken build:
 removing the implicit-rejection `cmov` is caught by `fuzz_decaps` within seconds,
 an `if (fail)` in Decaps is reported by Valgrind, and re-introducing `/ q` in
 `Compress` is flagged by the division scan at `-Os`.
 
-**Performance** (median cycles, 5,000 runs, same VM; numbers vary across machines):
+**Performance**: median `rdtsc` cycles over 5,000 runs, same machine, from the quieter of two runs
+([`results/test-20261207-1047`](results/test-20261207-1047/summary.md); the other run was up to ~25% slower,
+which is normal run-to-run variation on a laptop under WSL2):
 
 | | KeyGen | Encaps | Decaps |
 |---|---:|---:|---:|
-| ML-KEM-512, this implementation | 80,234 | 83,626 | 103,290 |
-| ML-KEM-512, liboqs portable C | 41,516 | 45,604 | 55,798 |
-| ML-KEM-768, this implementation | 122,420 | 120,150 | 150,620 |
-| ML-KEM-768, liboqs portable C | 64,874 | 70,958 | 84,138 |
-| ML-KEM-768, liboqs AVX2 | 19,230 | 21,742 | 23,090 |
-| ML-KEM-1024, this implementation | 212,736 | 209,392 | 235,874 |
-| ML-KEM-1024, liboqs portable C | 105,200 | 114,768 | 122,654 |
+| ML-KEM-512, this implementation | 145,274 | 163,096 | 204,060 |
+| ML-KEM-512, liboqs portable C | 79,762 | 85,500 | 104,804 |
+| ML-KEM-768, this implementation | 236,398 | 259,274 | 321,062 |
+| ML-KEM-768, liboqs portable C | 129,732 | 128,630 | 154,812 |
+| ML-KEM-768, liboqs AVX2 | 30,324 | 31,540 | 39,482 |
+| ML-KEM-1024, this implementation | 373,654 | 396,188 | 470,136 |
+| ML-KEM-1024, liboqs portable C | 193,458 | 189,050 | 222,110 |
 
-This implementation is roughly 2x slower than liboqs's portable C code and about 6x slower
+This implementation is about 2x slower than liboqs's portable C code and about 8x slower
 than its AVX2 code (ML-KEM-768). Profiling shows about half the time is spent in Keccak:
 tiny_sha3 favors size and readability over speed. The code is written for
 clarity and auditability first.
