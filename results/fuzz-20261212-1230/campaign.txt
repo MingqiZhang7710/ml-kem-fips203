@@ -1,0 +1,11 @@
+start: 2026-12-12T12:30:10+08:00
+hours: 24
+parallel jobs: 15
+seconds per harness: 86400
+harnesses: decaps_512 decaps_768 decaps_1024 ek_512 ek_768 ek_1024 dk_512 dk_768 dk_1024 roundtrip_512 roundtrip_768 roundtrip_1024 diff_512 diff_768 diff_1024
+cpu: AMD Ryzen 7 8845H w/ Radeon 780M Graphics (16 threads)
+clang: Ubuntu clang version 14.0.0-1ubuntu1.1
+sanitizers: address, undefined
+end: 2026-12-13T12:30:16+08:00
+wall clock: 24h 0m
+cpu-hours (harness-seconds / 3600): 360
